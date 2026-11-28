@@ -31,6 +31,7 @@ export const mempoolConfig = sdk.Action.withInput(
     rejectdeadbranches: true,
     rejectbpub: true,
     rejectunverifiedwitness: true,
+    rejectunprovenkeys: true,
     mempoolreplacement: true,
     mempooltruc: true,
     permitbareanchor: true,

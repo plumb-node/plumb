@@ -316,6 +316,8 @@ export default {
     1571: 'Contar los scripts testigo de las entradas que llevan un archivo BPUB como bytes de portador de datos no estándar',
     1572: 'Reject Unverified Witness',
     1573: 'Count the bytes of P2WSH, P2SH-P2WSH and tapscript witness items that no verified signature check used, beyond 42 per input, as data carrier bytes',
+    1574: 'Reject Unproven Keys',
+    1575: "Add up the multisig keys each input's script leaves unproven beyond 7, and count those past 16 in a transaction as data carrier bytes, 33 per key",
     // Knots other additions
     1741: 'Software Expiry',
     1742: 'Stop working after this POSIX timestamp (set to 0 to disable)',
@@ -729,6 +731,8 @@ export default {
     1571: 'Die Witness-Skripte von Inputs, die eine BPUB-Datei tragen, als nicht standardmäßige Data-Carrier-Bytes zählen',
     1572: 'Reject Unverified Witness',
     1573: 'Count the bytes of P2WSH, P2SH-P2WSH and tapscript witness items that no verified signature check used, beyond 42 per input, as data carrier bytes',
+    1574: 'Reject Unproven Keys',
+    1575: "Add up the multisig keys each input's script leaves unproven beyond 7, and count those past 16 in a transaction as data carrier bytes, 33 per key",
     // Knots other additions
     1741: 'Software Expiry',
     1742: 'Stop working after this POSIX timestamp (set to 0 to disable)',
@@ -1142,6 +1146,8 @@ export default {
     1571: 'Licz skrypty świadka wejść, które niosą plik BPUB, jako niestandardowe bajty nośnika danych',
     1572: 'Reject Unverified Witness',
     1573: 'Count the bytes of P2WSH, P2SH-P2WSH and tapscript witness items that no verified signature check used, beyond 42 per input, as data carrier bytes',
+    1574: 'Reject Unproven Keys',
+    1575: "Add up the multisig keys each input's script leaves unproven beyond 7, and count those past 16 in a transaction as data carrier bytes, 33 per key",
     // Knots other additions
     1741: 'Software Expiry',
     1742: 'Stop working after this POSIX timestamp (set to 0 to disable)',
@@ -1555,6 +1561,8 @@ export default {
     1571: 'Compter les scripts témoin des entrées qui portent un fichier BPUB comme octets de porteur de données non standard',
     1572: 'Reject Unverified Witness',
     1573: 'Count the bytes of P2WSH, P2SH-P2WSH and tapscript witness items that no verified signature check used, beyond 42 per input, as data carrier bytes',
+    1574: 'Reject Unproven Keys',
+    1575: "Add up the multisig keys each input's script leaves unproven beyond 7, and count those past 16 in a transaction as data carrier bytes, 33 per key",
     // Knots other additions
     1741: 'Software Expiry',
     1742: 'Stop working after this POSIX timestamp (set to 0 to disable)',

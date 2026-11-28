@@ -255,6 +255,8 @@ const dict = {
   'Count the witness scripts of inputs that carry a BPUB file as non-standard data carrier bytes': 1571,
   'Reject Unverified Witness': 1572,
   'Count the bytes of P2WSH, P2SH-P2WSH and tapscript witness items that no verified signature check used, beyond 42 per input, as data carrier bytes': 1573,
+  'Reject Unproven Keys': 1574,
+  "Add up the multisig keys each input's script leaves unproven beyond 7, and count those past 16 in a transaction as data carrier bytes, 33 per key": 1575,
 
   // actions/config/rpc.ts
   'Rpc Server Timeout': 1600,
