@@ -3,9 +3,9 @@ import { rm } from 'fs/promises'
 import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
 
 export const current = VersionInfo.of({
-  version: '#plumb:29.5.1.17:0',
+  version: '#plumb:29.5.1.17:1',
   releaseNotes: {
-    en_US: `Plumb v29.5.1.knots20260508.plumb17, from the signed release tarball. It is built on Bitcoin Knots 29.5.1 and carries its consensus rules. It refuses the transactions that fund BPUB files as they are made today, which Plumb 16 and Knots 29.5.1 relay, and adds a sixth filter, -rejectunprovenkeys, with a Reject Unproven Keys switch under Mempool Settings; nodes running an earlier Plumb should upgrade.`,
+    en_US: `Plumb v29.5.1.knots20260508.plumb17, from the signed release tarball, as in the plumb17 package. Package revision 1 fixes the Download UTXO Snapshot action: it now waits for the header of the snapshot's own base block, read from the file, before it loads the snapshot. Before, it waited for block 840,000's header, so a later snapshot such as 976,000 failed and was deleted when its download finished before the node had that block's header. Pruned installs get btc-rpc-proxy v0.8.4.`,
   },
   migrations: {
     up: async ({ effects }) => {},
