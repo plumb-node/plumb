@@ -30,9 +30,15 @@ class DataOutputsTest(BitcoinTestFramework):
             ["-corepolicy=0", "-datacarriercost=2", "-acceptnonstddatacarrier=1", "-datacarrierfullcount=0"],
         ]
 
-    def test_data_output_transaction(self, node: TestNode, outputs, reject_reason) -> None:
-        """Send a self-transfer with extra (value, scriptPubKey) outputs; reject_reason None means it must be accepted."""
+    def test_data_output_transaction(self, node: TestNode, outputs, reject_reason, *, locktime=None, sequence=None) -> None:
+        """Send a self-transfer with extra (value, scriptPubKey) outputs, and optionally the given nLockTime and
+        nSequence on its one input; reject_reason None means it must be accepted."""
         tx = self.wallet.create_self_transfer(fee_rate=0, confirmed_only=True)["tx"]
+        assert_equal(len(tx.vin), 1)
+        if locktime is not None:
+            tx.nLockTime = locktime
+        if sequence is not None:
+            tx.vin[0].nSequence = sequence
         for value, script in outputs:
             tx.vout.append(CTxOut(nValue=value, scriptPubKey=script))
         tx.vout[0].nValue -= sum(value for value, _ in outputs) + tx.get_vsize()  # 1 sat/vbyte
@@ -97,8 +103,8 @@ class DataOutputsTest(BitcoinTestFramework):
         self.test_data_output_transaction(node=default, outputs=[(547, p2wsh(randbytes(32))) for _ in range(52)] + [(547, p2sh(randbytes(20))) for _ in range(52)], reject_reason=None)
         self.test_data_output_transaction(node=default, outputs=[(901, p2wsh(randbytes(32))) for _ in range(105)], reject_reason=None)
 
-        self.log.info("Testing a Lightning commitment with 100 small HTLCs, the most two nodes at LDK's default of 50 from the peer can have.")
-        # Two anchors, to_local and to_remote, then the HTLCs, all at or under 900 sat
+        self.log.info("Testing that two anchors, to_local, to_remote and 100 small HTLCs, one output short of the run, are still standard.")
+        # All at or under 900 sat
         commitment = [(330, p2wsh(randbytes(32))) for _ in range(2)] + [(900, p2wsh(randbytes(32))), (354, p2wsh(randbytes(32)))]
         commitment += [(354 + 5 * i, p2wsh(randbytes(32))) for i in range(100)]
         self.test_data_output_transaction(node=default, outputs=commitment, reject_reason=None)
@@ -121,21 +127,46 @@ class DataOutputsTest(BitcoinTestFramework):
         self.test_data_output_transaction(node=default, outputs=[(10000, program_to_witness_script(1, off_curve))], reject_reason="txn-datacarrier-nonstandard")
         self.test_data_output_transaction(node=disabled, outputs=[(10000, program_to_witness_script(1, off_curve))], reject_reason=None)
 
+        self.log.info("Testing that a transaction laid out as a Lightning commitment gets only the curve check and the dust run.")
+        # One input, with the obscured commitment number in nLockTime (top byte 0x20) and nSequence (top byte 0x80)
+        commitment_layout = {"locktime": 0x20abcdef, "sequence": 0x80123456}
+        tells = [
+            (330, p2wsh(randbytes(10) + bytes([0x77] * 6) + randbytes(16))),  # an anchor
+            (330, p2wsh(randbytes(32))),  # the other anchor
+            (1000, p2wsh(randbytes(20) + bytes([0x5a] * 6) + randbytes(6))),  # an HTLC
+            (900, program_to_witness_script(0, randbytes(5) + bytes([0x33] * 6) + randbytes(9))),  # a small to_remote, static_remotekey
+        ]
+        self.test_data_output_transaction(node=default, outputs=tells, reject_reason=None, **commitment_layout)
+        # Any other layout is judged by the byte tells
+        self.test_data_output_transaction(node=default, outputs=tells, reject_reason="txn-datacarrier-nonstandard")
+        self.test_data_output_transaction(node=default, outputs=tells, reject_reason="txn-datacarrier-nonstandard", locktime=0x20abcdef, sequence=0xfffffffd)
+        self.test_data_output_transaction(node=default, outputs=tells, reject_reason="txn-datacarrier-nonstandard", locktime=0, sequence=0x80123456)
+        self.test_data_output_transaction(node=default, outputs=tells, reject_reason="txn-datacarrier-nonstandard", locktime=0x21abcdef, sequence=0x80123456)
+        # Two anchors and 103 HTLCs of 900 sat or less: the small-output run, outside the layout only
+        many_htlcs = [(330, p2wsh(randbytes(32))) for _ in range(2)] + [(354 + 5 * i, p2wsh(randbytes(32))) for i in range(103)]
+        self.test_data_output_transaction(node=default, outputs=many_htlcs, reject_reason=None, **commitment_layout)
+        self.test_data_output_transaction(node=default, outputs=many_htlcs, reject_reason="txn-datacarrier-nonstandard")
+        # The curve check and the dust run, which no commitment trips, still apply to the layout
+        self.test_data_output_transaction(node=default, outputs=[(10000, program_to_witness_script(1, off_curve))], reject_reason="txn-datacarrier-nonstandard", **commitment_layout)
+        self.test_data_output_transaction(node=default, outputs=[(330, p2wsh(randbytes(32))) for _ in range(3)], reject_reason="txn-datacarrier-nonstandard", **commitment_layout)
+
         self.log.info("Testing P2WSH outputs whose hash is padded data.")
-        padded = [(10000, p2wsh(randbytes(24) + bytes(8))) for _ in range(2)]
+        padded = [(1000, p2wsh(randbytes(24) + bytes(8))) for _ in range(2)]
         self.test_data_output_transaction(node=default, outputs=padded[:1], reject_reason="txn-datacarrier-nonstandard")
+        # The byte tells judge outputs of 1,000 sat or less
+        self.test_data_output_transaction(node=default, outputs=[(1001, p2wsh(randbytes(24) + bytes(8)))], reject_reason=None)
         # Two of them are 82 bytes, inside the default -datacarriersize where non-standard carriers are accepted
         self.test_data_output_transaction(node=counted, outputs=padded, reject_reason=None)
         self.test_data_output_transaction(node=tight, outputs=padded, reject_reason="txn-datacarrier-exceeded")
 
         self.log.info("Testing that an output to the all-zero burn hash is not data.")
-        self.test_data_output_transaction(node=default, outputs=[(20000, program_to_witness_script(0, bytes(20)))], reject_reason=None)
+        self.test_data_output_transaction(node=default, outputs=[(546, program_to_witness_script(0, bytes(20)))], reject_reason=None)
 
         self.log.info("Testing that paying a vanity address, up to seven leading zero bytes in its hash, is not data.")
         vanity = bytes(7) + bytes.fromhex("c8e3cf80c3f84064ab17a0593b")
-        self.test_data_output_transaction(node=default, outputs=[(20000, keyhash_to_p2pkh_script(vanity)), (20000, program_to_witness_script(0, vanity))], reject_reason=None)
+        self.test_data_output_transaction(node=default, outputs=[(600, keyhash_to_p2pkh_script(vanity)), (600, program_to_witness_script(0, vanity))], reject_reason=None)
         # Eight, 2^64 tries on average, are judged in full and make a run
-        self.test_data_output_transaction(node=default, outputs=[(20000, keyhash_to_p2pkh_script(bytes(8) + vanity[8:]))], reject_reason="txn-datacarrier-nonstandard")
+        self.test_data_output_transaction(node=default, outputs=[(600, keyhash_to_p2pkh_script(bytes(8) + vanity[8:]))], reject_reason="txn-datacarrier-nonstandard")
 
         self.log.info("Testing that outputs paying back the scripts of the coins spent are not data.")
         # A run of three 330-sat P2WSH outputs is data unless each pays a script the
