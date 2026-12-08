@@ -6,7 +6,7 @@
     "url": "https://github.com/bitcoinknots/bitcoin/pull/389",
     "upstream": "open",
     "branch": "filter/rejectfakeoutputs",
-    "commit": "f7db28dbf580b4fad41f52daa3780731edc0f04e",
+    "commit": "f3daa0e97afb4ae007e807f90e87c017894c9f10",
     "summary": "Counts outputs whose hash or key is data as data carrier bytes",
     "since": "v29.4.2.knots20260508.plumb1",
     "catches": "Data hidden in the hashes and keys of outputs. A real hash or x-only key looks random, so one byte value eight times in a program or a run of six identical bytes, past up to seven leading zero bytes, in an output of 1,000 sat or less, or a taproot key that is not on the curve marks it as data, along with its same-type, same-value siblings. P2WSH outputs at one value of 353 sat or less also count when they pay three or more different scripts in one transaction: file encoders pay every chunk the same dust amount, and below 354 sat, the smallest dust limit BOLT 2 allows a Lightning channel, a commitment has no P2WSH output but its 330-sat anchors, two at most. So do 105 or more P2WSH or P2SH outputs of 900 sat or less each to different scripts, at any values: the funding of a BPUB file, whose spend reveals each script as a multisig holding the file. A transaction laid out as a Lightning commitment (one input, nLockTime's top byte 0x20 and that input's nSequence's top byte 0x80) gets only the curve check and the 353-sat run, since a Lightning node has to be able to broadcast its commitment whatever its channel holds.",
