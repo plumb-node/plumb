@@ -10,10 +10,11 @@ Policy
   funding transactions of BPUB files), taproot outputs whose key is not on
   the curve, and any hash with one byte value repeated eight times or six
   times in a row, past up to seven leading zero bytes.
-  Lightning commitments (no channel's dust limit is below 354 sat, so only
-  their anchors are that small) are unaffected unless more than 100 HTLCs of
-  900 sat or less are open on the channel at once. Ordinals postage, vanity
-  addresses whose hash starts with up to seven zero bytes and outputs to the
-  all-zero burn hash are unaffected. The new
+  A transaction laid out as a Lightning commitment (one input, nLockTime's
+  top byte 0x20 and that input's nSequence's top byte 0x80) gets only the
+  curve check and the 353-sat run, which no commitment trips: no channel's
+  dust limit is below 354 sat, so only its anchors are that small. Ordinals
+  postage, vanity addresses whose hash starts with up to seven zero bytes and
+  outputs to the all-zero burn hash are unaffected. The new
   `-rejectfakeoutputs` option (default: 1, reset by `-corepolicy`) turns the
   detection off without accepting other non-standard data carriers.

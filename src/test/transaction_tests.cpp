@@ -1726,19 +1726,26 @@ BOOST_AUTO_TEST_CASE(tx_DataOutputBytes)
     t = small_run(DATA_OUTPUT_SMALL_RUN - 1, 547, 0);
     t.vout.emplace_back(547, p2tr(key_on_a));
     check(t, small_none);
-    // A Lightning commitment between two nodes that each accept LDK's default of 50 HTLCs
-    // from the peer: two anchors, to_local, to_remote and 100 HTLCs, every one of them small
+    // Two anchors, to_local, to_remote and 100 HTLCs, every one of them small:
+    // 104 outputs, one short of the run
     t = CMutableTransaction{};
     t.vout = {CTxOut{330, small_p2wsh(0)}, CTxOut{330, small_p2wsh(1)}, CTxOut{DATA_OUTPUT_SMALL_MAX_VALUE, small_p2wsh(2)}, CTxOut{354, small_p2wsh(3)}};
     for (int64_t k{0}; k < 100; ++k) t.vout.emplace_back(354 + 5 * k, small_p2wsh(4 + k));
     check(t, std::vector<size_t>(t.vout.size(), 0));
-    // At BOLT 2's limit, 483 HTLCs offered by each side, which LND accepts from its peer by
-    // default, a commitment of small HTLCs is past the run and counted: no output rule tells
-    // it from a funding
+    // At BOLT 2's limit, 483 HTLCs offered by each side, a commitment of small
+    // HTLCs is past the run. Laid out as a commitment it is not counted; in any
+    // other layout no output rule tells it from a funding
     t.vout.resize(4);
     for (int64_t k{0}; k < 2 * 483; ++k) t.vout.emplace_back(354 + k % 547, small_p2wsh(4 + k));
     expect_small.assign(t.vout.size(), 41);
     check(t, expect_small);
+    t.vin.emplace_back(COutPoint{Txid::FromUint256(uint256::ONE), 0}, CScript{}, 0x80123456);
+    t.nLockTime = 0x20abcdef;
+    BOOST_CHECK(IsLightningCommitmentShape(CTransaction{t}));
+    check(t, std::vector<size_t>(t.vout.size(), 0));
+    t.nLockTime = 0;
+    check(t, expect_small);
+    t = CMutableTransaction{};
     // An output paying a script the transaction spends is not counted, though it counts
     // toward the run; a run of nothing but such outputs counts nothing
     CMutableTransaction small_spend{small_run(DATA_OUTPUT_SMALL_RUN, 547, 0)};
@@ -1769,6 +1776,64 @@ BOOST_AUTO_TEST_CASE(tx_DataOutputBytes)
     t.vout.insert(t.vout.begin(), CTxOut{1000, p2tr(key_on_b)});
     capped.assign(DATA_OUTPUT_CURVE_CHECKS + 1, 0);
     check(t, capped);
+
+    // A transaction laid out as a Lightning commitment (BOLT 3): one input, the
+    // obscured commitment number in nLockTime (top byte 0x20) and that input's
+    // nSequence (top byte 0x80). It gets only the curve check and the dust run.
+    const std::vector<unsigned char> run_hash{"e9f85819906b6bc0b5f5d902777777777777883ce2b3f8552b029f462c0a0d17"_hex_v_u8};
+    const std::vector<unsigned char> repeat_hash{"5acb6d3c5a62dca25ac45cde5ae4ce025ade14ba5a2bfed35a4811b55abde49f"_hex_v_u8};
+    const std::vector<unsigned char> run_keyhash{"f05ca09337333333333333042263a8d8182b9f24"_hex_v_u8};
+    const std::vector<unsigned char> run_key_on{"9f537de0a7f7403067880d3d777777777777c4f77b74b612406d7d5ce0a9b200"_hex_v_u8};
+    const std::vector<unsigned char> run_key_off{"9f537de0a7f7403067880d3d777777777777c4f77b74b612406d7d5ce0a9b201"_hex_v_u8};
+    BOOST_CHECK(XOnlyPubKey{run_key_on}.IsFullyValid());
+    BOOST_CHECK(!XOnlyPubKey{run_key_off}.IsFullyValid());
+    CMutableTransaction commitment;
+    commitment.vin.emplace_back(COutPoint{Txid::FromUint256(uint256::ONE), 0}, CScript{}, 0x80123456);
+    commitment.nLockTime = 0x20abcdef;
+    BOOST_CHECK(IsLightningCommitmentShape(CTransaction{commitment}));
+    // Anchors at 330 sat, one with a run; an HTLC with a repeated byte; a
+    // static to_remote key with a run in its 20-byte hash; to_local
+    commitment.vout = {CTxOut{330, p2wsh(run_hash)}, CTxOut{330, p2wsh(hash_b)}, CTxOut{1000, p2wsh(repeat_hash)}, CTxOut{50000, CScript() << OP_0 << run_keyhash}, CTxOut{70000, p2wsh(hash_c)}};
+    check(commitment, {0, 0, 0, 0, 0});
+    // The same outputs in any other layout: each tell counts, and marks the
+    // other outputs of its type and value
+    const std::vector<size_t> told{41, 41, 41, 29, 0};
+    CMutableTransaction other{commitment};
+    other.nLockTime = 0x21abcdef;
+    BOOST_CHECK(!IsLightningCommitmentShape(CTransaction{other}));
+    check(other, told);
+    other.nLockTime = 0;
+    check(other, told);
+    other = commitment;
+    other.vin[0].nSequence = 0x7f123456;
+    BOOST_CHECK(!IsLightningCommitmentShape(CTransaction{other}));
+    check(other, told);
+    other.vin[0].nSequence = CTxIn::MAX_SEQUENCE_NONFINAL;
+    check(other, told);
+    other = commitment;
+    other.vin.emplace_back(COutPoint{Txid::FromUint256(uint256::ONE), 1}, CScript{}, 0x80123456);
+    BOOST_CHECK(!IsLightningCommitmentShape(CTransaction{other}));
+    check(other, told);
+    // Every value of the 24 bits each field keeps for the commitment number
+    commitment.nLockTime = 0x20000000;
+    commitment.vin[0].nSequence = 0x80000000;
+    check(commitment, {0, 0, 0, 0, 0});
+    commitment.nLockTime = 0x20ffffff;
+    commitment.vin[0].nSequence = 0x80ffffff;
+    check(commitment, {0, 0, 0, 0, 0});
+    // A taproot channel's keys are on the curve, and a tell in one is not counted
+    commitment.vout = {CTxOut{330, p2tr(run_key_on)}, CTxOut{330, p2tr(key_on_a)}, CTxOut{50000, p2tr(key_on_b)}};
+    check(commitment, {0, 0, 0});
+    other = commitment;
+    other.nLockTime = 0;
+    check(other, {41, 41, 0});
+    // The curve check and the dust run still apply to the layout: no
+    // commitment has a taproot key off the curve or a third P2WSH output at
+    // one value of DATA_OUTPUT_RUN_MAX_VALUE or less
+    commitment.vout = {CTxOut{330, p2tr(run_key_off)}, CTxOut{50000, p2tr(key_on_b)}};
+    check(commitment, {41, 0});
+    commitment.vout = {CTxOut{330, p2wsh(hash_a)}, CTxOut{330, p2wsh(hash_b)}, CTxOut{330, p2wsh(hash_c)}, CTxOut{50000, p2wsh(hash_d)}};
+    check(commitment, {41, 41, 41, 0});
 
     // Eight of one byte value trips the multiplicity tell, seven do not
     std::vector<unsigned char> program{hash_a};

@@ -261,13 +261,20 @@ static constexpr size_t DATA_OUTPUT_VANITY_ZEROS{7};
 static constexpr unsigned int DATA_OUTPUT_DUST_RUN{3};
 /** Highest output value a data run is looked for at, one below 354 sat, the smallest dust limit a Lightning channel can set */
 static constexpr CAmount DATA_OUTPUT_RUN_MAX_VALUE{353};
-/** Distinct P2WSH or P2SH outputs of at most DATA_OUTPUT_SMALL_MAX_VALUE each, at any values, are data from this many up:
- *  one more than a Lightning commitment between two nodes that each accept 50 HTLCs from the peer can have */
+/** Distinct P2WSH or P2SH outputs of at most DATA_OUTPUT_SMALL_MAX_VALUE each, at any values, are data from this many up,
+ *  outside a transaction laid out as a Lightning commitment */
 static constexpr unsigned int DATA_OUTPUT_SMALL_RUN{105};
 /** Highest output value counted toward DATA_OUTPUT_SMALL_RUN, below the 1,000 sat batch payouts to P2SH and P2WSH */
 static constexpr CAmount DATA_OUTPUT_SMALL_MAX_VALUE{900};
 /** Taproot outputs per transaction whose key is checked to be on the curve */
 static constexpr unsigned int DATA_OUTPUT_CURVE_CHECKS{64};
+
+/**
+ * True for a transaction laid out as a Lightning commitment (BOLT 3): one
+ * input, with the obscured commitment number split between nLockTime, top
+ * byte 0x20, and that input's nSequence, top byte 0x80.
+ */
+bool IsLightningCommitmentShape(const CTransaction& tx);
 
 /**
  * Find outputs whose hash or key field carries data rather than a hash or key.
@@ -277,7 +284,8 @@ static constexpr unsigned int DATA_OUTPUT_CURVE_CHECKS{64};
  * script of a coin the transaction spends is real and never counted: the
  * spender can spend that coin, and a chosen hash or key costs at least 2^128
  * work (a taproot key's discrete log), so the most it can carry is a ground
- * prefix such as a vanity address.
+ * prefix such as a vanity address. A transaction laid out as a Lightning
+ * commitment gets only the curve check and the dust run.
  */
 std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCache* view = nullptr);
 

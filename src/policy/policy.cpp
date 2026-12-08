@@ -700,6 +700,11 @@ bool ProgramLooksLikeData(const std::vector<unsigned char>& program)
 
 } // namespace
 
+bool IsLightningCommitmentShape(const CTransaction& tx)
+{
+    return tx.vin.size() == 1 && (tx.nLockTime >> 24) == 0x20 && (tx.vin[0].nSequence >> 24) == 0x80;
+}
+
 std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCache* view)
 {
     const size_t n{tx.vout.size()};
@@ -731,6 +736,12 @@ std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCach
     std::vector<bool> small(n, false);
     std::set<std::vector<unsigned char>> small_programs;
     unsigned int curve_checks{0};
+    // A Lightning node must be able to broadcast its commitment whatever its
+    // channel holds, so a transaction laid out as one gets only the curve check
+    // and the dust run, which no commitment trips (see below). Copying that
+    // layout gets a payload past the other rules, as whitening it or splitting
+    // a funding into transactions of fewer outputs already does.
+    const bool lightning_commitment{IsLightningCommitmentShape(tx)};
 
     for (size_t i{0}; i < n; ++i) {
         const CTxOut& txout{tx.vout[i]};
@@ -746,7 +757,7 @@ std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCach
         program_size[i] = program.size();
         if (spent[i]) {
             // A real hash or key, whatever it looks like
-        } else if (ProgramLooksLikeData(program)) {
+        } else if (!lightning_commitment && ProgramLooksLikeData(program)) {
             data[i] = true;
         } else if (types[i] == TxoutType::WITNESS_V1_TAPROOT && curve_checks < DATA_OUTPUT_CURVE_CHECKS) {
             // Not a point on the curve: nobody can ever spend this. The check
@@ -786,19 +797,16 @@ std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCach
     // stepping each output's value by a sat does not help. That is a BPUB
     // funding: hundreds of small outputs whose scripts the spend reveals as
     // multisig keys carrying a file, through P2WSH or P2SH-P2WSH alike.
-    // Lightning gets there only with more than 100 HTLCs that small open on
-    // one channel: two nodes at the defaults of LDK (50 HTLCs accepted from
-    // the peer), CLN or Eclair (30) put at most 104 P2WSH outputs on a
-    // commitment, counting anchors, to_local and to_remote. LND accepts 483
-    // from its peer by default, the most BOLT 2 allows, so a channel with
-    // LND can. A funding split into transactions of fewer outputs, or
+    // A Lightning commitment can carry hundreds of HTLCs that small, so a
+    // transaction laid out as one is left out. A funding split into
+    // transactions of fewer outputs, or
     // paying each output more than DATA_OUTPUT_SMALL_MAX_VALUE, is not
     // caught.
     std::set<std::pair<TxoutType, CAmount>> data_groups;
     for (size_t i{0}; i < n; ++i) {
         if (data[i]) data_groups.emplace(types[i], tx.vout[i].nValue);
     }
-    const bool small_run{small_programs.size() >= DATA_OUTPUT_SMALL_RUN};
+    const bool small_run{!lightning_commitment && small_programs.size() >= DATA_OUTPUT_SMALL_RUN};
     std::vector<size_t> ret(n, 0);
     for (size_t i{0}; i < n; ++i) {
         if (!program_size[i] || spent[i]) continue;
