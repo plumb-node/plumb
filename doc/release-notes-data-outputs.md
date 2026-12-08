@@ -9,7 +9,8 @@ Policy
   distinct P2WSH or P2SH outputs of 900 sat or less each at any values (the
   funding transactions of BPUB files), taproot outputs whose key is not on
   the curve, and any hash with one byte value repeated eight times or six
-  times in a row, past up to seven leading zero bytes.
+  times in a row, past up to seven leading zero bytes, in an output of 1,000
+  sat or less.
   A transaction laid out as a Lightning commitment (one input, nLockTime's
   top byte 0x20 and that input's nSequence's top byte 0x80) gets only the
   curve check and the 353-sat run, which no commitment trips: no channel's

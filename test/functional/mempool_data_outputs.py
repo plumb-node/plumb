@@ -134,7 +134,7 @@ class DataOutputsTest(BitcoinTestFramework):
             (330, p2wsh(randbytes(10) + bytes([0x77] * 6) + randbytes(16))),  # an anchor
             (330, p2wsh(randbytes(32))),  # the other anchor
             (1000, p2wsh(randbytes(20) + bytes([0x5a] * 6) + randbytes(6))),  # an HTLC
-            (50000, program_to_witness_script(0, randbytes(5) + bytes([0x33] * 6) + randbytes(9))),  # to_remote, static_remotekey
+            (900, program_to_witness_script(0, randbytes(5) + bytes([0x33] * 6) + randbytes(9))),  # a small to_remote, static_remotekey
         ]
         self.test_data_output_transaction(node=default, outputs=tells, reject_reason=None, **commitment_layout)
         # Any other layout is judged by the byte tells
@@ -151,20 +151,22 @@ class DataOutputsTest(BitcoinTestFramework):
         self.test_data_output_transaction(node=default, outputs=[(330, p2wsh(randbytes(32))) for _ in range(3)], reject_reason="txn-datacarrier-nonstandard", **commitment_layout)
 
         self.log.info("Testing P2WSH outputs whose hash is padded data.")
-        padded = [(10000, p2wsh(randbytes(24) + bytes(8))) for _ in range(2)]
+        padded = [(1000, p2wsh(randbytes(24) + bytes(8))) for _ in range(2)]
         self.test_data_output_transaction(node=default, outputs=padded[:1], reject_reason="txn-datacarrier-nonstandard")
+        # The byte tells judge outputs of 1,000 sat or less
+        self.test_data_output_transaction(node=default, outputs=[(1001, p2wsh(randbytes(24) + bytes(8)))], reject_reason=None)
         # Two of them are 82 bytes, inside the default -datacarriersize where non-standard carriers are accepted
         self.test_data_output_transaction(node=counted, outputs=padded, reject_reason=None)
         self.test_data_output_transaction(node=tight, outputs=padded, reject_reason="txn-datacarrier-exceeded")
 
         self.log.info("Testing that an output to the all-zero burn hash is not data.")
-        self.test_data_output_transaction(node=default, outputs=[(20000, program_to_witness_script(0, bytes(20)))], reject_reason=None)
+        self.test_data_output_transaction(node=default, outputs=[(546, program_to_witness_script(0, bytes(20)))], reject_reason=None)
 
         self.log.info("Testing that paying a vanity address, up to seven leading zero bytes in its hash, is not data.")
         vanity = bytes(7) + bytes.fromhex("c8e3cf80c3f84064ab17a0593b")
-        self.test_data_output_transaction(node=default, outputs=[(20000, keyhash_to_p2pkh_script(vanity)), (20000, program_to_witness_script(0, vanity))], reject_reason=None)
+        self.test_data_output_transaction(node=default, outputs=[(600, keyhash_to_p2pkh_script(vanity)), (600, program_to_witness_script(0, vanity))], reject_reason=None)
         # Eight, 2^64 tries on average, are judged in full and make a run
-        self.test_data_output_transaction(node=default, outputs=[(20000, keyhash_to_p2pkh_script(bytes(8) + vanity[8:]))], reject_reason="txn-datacarrier-nonstandard")
+        self.test_data_output_transaction(node=default, outputs=[(600, keyhash_to_p2pkh_script(bytes(8) + vanity[8:]))], reject_reason="txn-datacarrier-nonstandard")
 
         self.log.info("Testing that outputs paying back the scripts of the coins spent are not data.")
         # A run of three 330-sat P2WSH outputs is data unless each pays a script the

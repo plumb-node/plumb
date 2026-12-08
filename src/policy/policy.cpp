@@ -741,6 +741,11 @@ std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCach
     // and the dust run, which no commitment trips (see below). Copying that
     // layout gets a payload past the other rules, as whitening it or splitting
     // a funding into transactions of fewer outputs already does.
+    //
+    // The byte tells judge only outputs of DATA_OUTPUT_TELL_MAX_VALUE or less.
+    // A data output is burned, so a carrier pays it as little as relay allows:
+    // from block 961,640 to 985,220 every output a tell caught was paid 546 sat
+    // or less, but for one 0.0275 BTC burn.
     const bool lightning_commitment{IsLightningCommitmentShape(tx)};
 
     for (size_t i{0}; i < n; ++i) {
@@ -757,7 +762,7 @@ std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCach
         program_size[i] = program.size();
         if (spent[i]) {
             // A real hash or key, whatever it looks like
-        } else if (!lightning_commitment && ProgramLooksLikeData(program)) {
+        } else if (!lightning_commitment && txout.nValue <= DATA_OUTPUT_TELL_MAX_VALUE && ProgramLooksLikeData(program)) {
             data[i] = true;
         } else if (types[i] == TxoutType::WITNESS_V1_TAPROOT && curve_checks < DATA_OUTPUT_CURVE_CHECKS) {
             // Not a point on the curve: nobody can ever spend this. The check

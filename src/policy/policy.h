@@ -257,6 +257,8 @@ static constexpr unsigned int DATA_OUTPUT_BYTE_MULTIPLICITY{8};
 static constexpr unsigned int DATA_OUTPUT_BYTE_RUN{6};
 /** Leading zero bytes of a hash or key that the two tells above skip, as a vanity prefix may have them */
 static constexpr size_t DATA_OUTPUT_VANITY_ZEROS{7};
+/** Highest output value the two tells above judge */
+static constexpr CAmount DATA_OUTPUT_TELL_MAX_VALUE{1000};
 /** Distinct P2WSH outputs sharing one value of at most DATA_OUTPUT_RUN_MAX_VALUE are data from this many up */
 static constexpr unsigned int DATA_OUTPUT_DUST_RUN{3};
 /** Highest output value a data run is looked for at, one below 354 sat, the smallest dust limit a Lightning channel can set */
@@ -284,7 +286,8 @@ bool IsLightningCommitmentShape(const CTransaction& tx);
  * script of a coin the transaction spends is real and never counted: the
  * spender can spend that coin, and a chosen hash or key costs at least 2^128
  * work (a taproot key's discrete log), so the most it can carry is a ground
- * prefix such as a vanity address. A transaction laid out as a Lightning
+ * prefix such as a vanity address. The byte tells judge only outputs of
+ * DATA_OUTPUT_TELL_MAX_VALUE or less. A transaction laid out as a Lightning
  * commitment gets only the curve check and the dust run.
  */
 std::vector<size_t> DataOutputBytes(const CTransaction& tx, const CCoinsViewCache* view = nullptr);
