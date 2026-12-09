@@ -3,9 +3,9 @@ import { rm } from 'fs/promises'
 import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
 
 export const current = VersionInfo.of({
-  version: '#plumb:29.5.1.17:1',
+  version: '#plumb:29.5.1.18:0',
   releaseNotes: {
-    en_US: `Plumb v29.5.1.knots20260508.plumb17, from the signed release tarball, as in the plumb17 package. Package revision 1 fixes the Download UTXO Snapshot action: it now waits for the header of the snapshot's own base block, read from the file, before it loads the snapshot. Before, it waited for block 840,000's header, so a later snapshot such as 976,000 failed and was deleted when its download finished before the node had that block's header. Pruned installs get btc-rpc-proxy v0.8.4.`,
+    en_US: `Plumb v29.5.1.knots20260508.plumb18, from the signed release tarball. It is built on Bitcoin Knots 29.5.1 and carries its consensus rules. It narrows -rejectfakeoutputs in two places: a transaction laid out as a Lightning commitment gets only two of its checks, and the checks for one byte value eight times in a hash or key, or a run of six identical bytes, judge only outputs of 1,000 sat or less. Operators behind a Lightning node should upgrade.`,
   },
   migrations: {
     up: async ({ effects }) => {},

@@ -16,9 +16,9 @@ export const manifest = setupManifest({
       source: {
         dockerBuild: {
           buildArgs: {
-            PLUMB_VERSION: '29.5.1.knots20260508.plumb17',
+            PLUMB_VERSION: '29.5.1.knots20260508.plumb18',
             PLUMB_SHA256SUMS:
-              '390be3fa530fe666b6793bc855d1e65cc1d880978aebc710ccb8beb3b04ad9ec',
+              '6177b3ccf93d639d237483a313c7fb03169d55be9786accf8f9a81ce66f1b19d',
           },
         },
       },
