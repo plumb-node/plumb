@@ -3,9 +3,9 @@ import { rm } from 'fs/promises'
 import { bitcoinConfFile } from '../fileModels/bitcoin.conf'
 
 export const current = VersionInfo.of({
-  version: '#plumb:29.5.1.18:0',
+  version: '#plumb:29.5.1.18:1',
   releaseNotes: {
-    en_US: `Plumb v29.5.1.knots20260508.plumb18, from the signed release tarball. It is built on Bitcoin Knots 29.5.1 and carries its consensus rules. It narrows -rejectfakeoutputs in two places: a transaction laid out as a Lightning commitment gets only two of its checks, and the checks for one byte value eight times in a hash or key, or a run of six identical bytes, judge only outputs of 1,000 sat or less. Operators behind a Lightning node should upgrade.`,
+    en_US: `Plumb v29.5.1.knots20260508.plumb18 from the signed release tarball, unchanged from the plumb18 package. Revision 1 changes only btc-rpc-proxy, which runs on pruned installs: it is now PaulsCode's v0.8.5-blake2b.1 build, which reads the 164-byte headers that blocks carry from 961640 on. In front of a pruned node on regtest it answered getblock at verbosity 0 and 1, the default, for blocks with that header, and fetched the ones the node had dropped from its peer.`,
   },
   migrations: {
     up: async ({ effects }) => {},
